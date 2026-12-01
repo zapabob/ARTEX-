@@ -1,0 +1,36 @@
+services:
+  lab-target:
+    image: python:3.12-slim-bookworm
+    command: ["python", "/lab/local_blue_team_target.py"]
+    environment:
+      LAB_HOST: 0.0.0.0
+    volumes:
+      - ./lab:/lab:ro
+    restart: unless-stopped
+
+  postgres:
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  artex:
+    image: artex:local
+    command: ["-addr", ":8787", "-proxy", ""]
+    environment:
+      # Ensure trace-less operation - no proxy/VPN
+      ARTEX_LLM_PROXY: ''
+      ARTEX_PROXY: ''
+      http_proxy: ''
+      https_proxy: ''
+      HTTP_PROXY: ''
+      HTTPS_PROXY: ''
+      # ARTEX needs raw model tool-call semantics; Hermes MoA supervises and
+      # reviews results out of band rather than replacing ARTEX's provider.
+      ARTEX_LLM_PROVIDER: openai
+      ARTEX_LLM_BASE_URL: http://host.docker.internal:18500/v1
+      ARTEX_LLM_MODEL: inkling-2-mini-unbound-v3.1-iq3_xxs
+      OPENAI_API_KEY: ${STRATA_API_KEY:?STRATA_API_KEY must be configured}
+      # Database
+      ARTEX_PG_DSN: postgres://artex:artex-secure-password-2026@postgres:5432/artex?sslmode=disable
+    volumes:
+      - ./data:/app/data
+      - ./skills:/app/skills

@@ -1,0 +1,6 @@
+@echo off
+echo Starting Docker Desktop from H:\Hermes\DockerDesktop\...
+start "" "H:\Hermes\DockerDesktop\Docker Desktop.exe"
+echo Docker Desktop launch initiated.
+timeout /t 10 /nobreak >nul
+echo Check if Docker is running...
