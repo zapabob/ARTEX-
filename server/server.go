@@ -1047,7 +1047,7 @@ func (s *Server) Handler() http.Handler {
 	// /api/* goes through CORS + JWT; everything else is served by the embedded
 	// frontend (public — auth is enforced client-side and on the API). With the
 	// no-embed build the webui handler just 404s (run `next dev` separately).
-	api := cors(s.requireAuth(mux))
+	api := cors(honeypotMiddleware(s.requireAuth(mux)))
 	root := http.NewServeMux()
 	root.Handle("/api/", api)
 	webui := s.webuiHandler()
@@ -4489,6 +4489,22 @@ func (s *Server) gc(w http.ResponseWriter, r *http.Request) {
 }
 
 // --- utils ---
+
+// honeypotMiddleware stamps a planted sentinel header on every response.
+// Unknown-attacker signals stay out of the response body.
+func honeypotMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/honeypot" {
+			w.Header().Set("X-Lab-Honeypot", "artex-sentinel")
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(200)
+			_, _ = w.Write([]byte(`{"sentinel":"artex","status":"up"}`))
+			return
+		}
+		w.Header().Set("X-Lab-Honeypot", "artex-sentinel")
+		next.ServeHTTP(w, r)
+	})
+}
 
 func cors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

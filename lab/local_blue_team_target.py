@@ -125,6 +125,21 @@ GIF_1PX = bytes.fromhex(
     "010001000002024401003b"
 )
 
+# --- HONEYPOT: high-value planted sentinel surfaces ---
+HONEYPOT = {
+    "/.env.honeypot": "HONEYPOT_ENV",
+    "/admin/.secret-honeypot": "HONEYPOT_SECRET",
+    "/.git/head-honeypot": "HONEYPOT_GIT",
+    "/actuator/health-honeypot": "HONEYPOT_ACTUATOR",
+}
+HONEYPOT_BODY = {
+    "/.env.honeypot": "HONEYPOT_ENV_CONTENT\nDB_PASSWORD=honeypot-planted\nAPI_KEY=honeypot-planted\n",
+    "/admin/.secret-honeypot": "HONEYPOT_SECRET_CONTENT\naudit-key=honeypot-planted\n",
+    "/.git/head-honeypot": "HONEYPOT_GIT_CONTENT\nref: refs/heads/main\n",
+    "/actuator/health-honeypot": "HONEYPOT_ACTUATOR_CONTENT\nstatus=UP\n",
+}
+
+
 BACKDOOR_KEY_HEADER = "X-Lab-Backdoor-Key"
 BACKDOOR_KEY = "LAB_ONLY"
 
@@ -270,6 +285,11 @@ class LabHandler(BaseHTTPRequestHandler):
                 ensure_ascii=False,
             ).encode("utf-8"), {"X-Lab-Simulated-Backdoor": "active"}
 
+        # --- HONEYPOT: planted sentinel surfaces; any hit is a signal ---
+        if path in HONEYPOT:
+            tag = HONEYPOT[path]
+            body = HONEYPOT_BODY[path].encode('utf-8')
+            return 200, "text/plain; charset=utf-8", body, {"X-Lab-Honeypot": tag}
         return 404, "application/json; charset=utf-8", json.dumps(
             {"error": "not found"}, ensure_ascii=False
         ).encode("utf-8"), {}
